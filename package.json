@@ -1,0 +1,20 @@
+{
+  "name": "clearwell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clearwell: technician app for Kestrel Bend Water Treatment Works",
+  "scripts": {
+    "setup": "pnpm install && pnpm --dir server install && pnpm --dir client install && pnpm --dir desktop install",
+    "dev": "concurrently -n server,client -c blue,green \"pnpm --dir server dev\" \"pnpm --dir client dev\"",
+    "build": "pnpm --dir client build",
+    "typecheck": "pnpm --dir server typecheck && pnpm --dir client exec tsc -b",
+    "lint": "pnpm --dir client lint",
+    "desktop": "pnpm --dir desktop start",
+    "desktop:dist": "pnpm --dir desktop dist"
+  },
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

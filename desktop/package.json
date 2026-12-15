@@ -1,0 +1,65 @@
+{
+  "name": "clearwell-desktop",
+  "productName": "Clearwell",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clearwell for Kestrel Bend Water Treatment Works, as a desktop app",
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && electron .",
+    "dist": "node build.mjs && electron-builder --mac --publish never"
+  },
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron",
+      "esbuild"
+    ]
+  },
+  "build": {
+    "appId": "app.clearwell.desktop",
+    "productName": "Clearwell",
+    "copyright": "Kestrel Bend Water Treatment Works",
+    "directories": {
+      "output": "release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "build/**/*",
+      "!build/**/*.map"
+    ],
+    "asar": false,
+    "npmRebuild": false,
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "assets/icon.png",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Clearwell"
+    }
+  }
+}
