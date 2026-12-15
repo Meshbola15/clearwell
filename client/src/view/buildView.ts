@@ -5,6 +5,7 @@ import { changePassword } from '../api';
 import type { EqAction, Severity, StageKey, UnitKey, WoStatus } from '../../../shared/types';
 import { historyOf, metricOf, record, SPAN } from './history';
 import { moreVals } from './more';
+import type { Sim } from './plantWater';
 import { PAGES, jump, type Ctx, type Page, type Pcf, type UiState } from './ui';
 
 const VW = 1500, VH = 640, Y0 = -50;
@@ -73,14 +74,13 @@ export function buildView(ctx: Ctx) {
   zt.BWP = 'BWP-401 · ' + (E['BWP-401'].on ? 'running' : 'ready');
   zt.AB = 'AB-401 · ' + (E['AB-401'].on ? 'running' : 'ready');
   zt.CWNET = Math.abs(net) < 0.05 ? 'Steady' : (net > 0 ? 'Filling +' : 'Drawing −') + Math.abs(net).toFixed(1) + ' ML/d';
-  const flowCls = (q: number, cap: number) => (q <= 0.05 ? 'cw-pf off' : 'cw-pf' + (q / cap < 0.35 ? ' f1' : q / cap > 0.8 ? ' f3' : ''));
-  const po: Record<string, string> = {}, pf: Record<string, string> = {};
-  const setP = (k: string, q: number, cap = 45) => { po[k] = q > 0.05 ? '' : 'off'; pf[k] = flowCls(q, cap); };
+  const po: Record<string, string> = {};
+  const setP = (k: string, q: number) => { po[k] = q > 0.05 ? '' : 'off'; };
   setP('raw', M.raw); setP('mix', M.raw); setP('set', M.clar); setP('fil', M.fil); setP('cwin', M.cwin);
   const perF = M.nF ? M.clar / M.nF : 0;
-  FILTERS.forEach((f, i) => { setP('si' + (i + 1), E[f].st === 'svc' ? perF : 0, 12); setP('fo' + (i + 1), E[f].st === 'svc' && M.fil > 0 ? perF : 0, 12); });
-  ['HLP-01', 'HLP-02', 'HLP-03'].forEach((id, i) => setP('h' + (i + 1), E[id].on ? pumpFlow(EQB[id], E[id].sp) : 0, 25));
-  setP('hin', M.out); setP('hman', M.out); setP('hout', M.out); setP('out', M.out); setP('sl', M.sl, 1.2); setP('bw', M.bwing ? 1.5 : 0, 1.5); setP('rc', M.rc, 2);
+  FILTERS.forEach((f, i) => { setP('si' + (i + 1), E[f].st === 'svc' ? perF : 0); setP('fo' + (i + 1), E[f].st === 'svc' && M.fil > 0 ? perF : 0); });
+  ['HLP-01', 'HLP-02', 'HLP-03'].forEach((id, i) => setP('h' + (i + 1), E[id].on ? pumpFlow(EQB[id], E[id].sp) : 0));
+  setP('hin', M.out); setP('hman', M.out); setP('hout', M.out); setP('out', M.out); setP('sl', M.sl); setP('bw', M.bwing ? 1.5 : 0); setP('rc', M.rc);
   const tg = { raw: f1(M.raw) + ' ML/d', set: f1(M.clar) + ' ML/d', fil: f1(M.fil) + ' ML/d', out: f1(M.out) + ' ML/d', sl: M.sl ? '0.6 ML/d' : 'Idle', bw: M.bwing ? M.bwing + ' wash' : 'Idle', rc: M.rc ? 'Recycled 1.1 ML/d' : 'Recycle idle' };
   const f4 = E['F-404'], f4due = f4.st === 'svc' && f4.hl > 2.2;
   const uv: Record<string, string> = {}, uc: Record<string, string> = {}, uf: Record<string, string> = {};
@@ -93,15 +93,10 @@ export function buildView(ctx: Ctx) {
   uv.cw = M.out > 0 ? (((st.level * 0.12) / M.out) * 24).toFixed(1) + ' h of supply' : 'Not supplying'; uc.cw = st.level < 30 ? pink : grey;
   uv.dist = M.nH + ' of 3 running'; uc.dist = M.nH ? grey : pink; uf.dist = M.nH ? 'transparent' : '#E5395C';
   const zu = st.zoom ? UB[st.zoom] : null;
-  let z = { txn: '0%', txw: '0%', ty: '0%', s: '1' };
-  if (zu) {
-    const b = zu.zoom, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, s = Math.min((0.62 * VW) / b[2], (0.9 * VH) / b[3], 3.2);
-    z = { s: s.toFixed(3), txw: ((0.33 - (s * cx) / VW) * 100).toFixed(2) + '%', txn: ((0.5 - (s * cx) / VW) * 100).toFixed(2) + '%', ty: ((0.5 - (s * (cy - Y0)) / VH) * 100).toFixed(2) + '%' };
-  }
   const dm: Record<string, string> = { pipes: zu ? 'dimp' : '' }, zv: Record<string, string> = {};
   UNITS.forEach((u) => { dm[u.u] = zu && zu.u !== u.u ? 'dim' : ''; zv[u.u] = zu && zu.u === u.u ? 'show' : ''; });
   const units = UNITS.flatMap((u) => u.boxes.map((bx) => ({
-    cls: 'cw-unit' + (zu ? ' hide' : ''), l: pcx(bx[0], VW), t: pcy(bx[1]), w: pcx(bx[2], VW), h: pcx(bx[3], VH), aria: 'Zoom into ' + u.name, tab: zu ? -1 : 0,
+    cls: 'cw-unit' + (zu ? ' hide' : ''), l: pcx(bx[0], VW), t: pcy(bx[1]), w: pcx(bx[2], VW), h: pcx(bx[3], VH), u: u.u, aria: 'Open ' + u.name + ' controls', tab: zu ? -1 : 0,
     pick: () => set({ zoom: u.u, item: null, pend: null }),
   })));
   const hots = EQ.filter((e) => e.hot).map((e) => {
@@ -254,6 +249,12 @@ export function buildView(ctx: Ctx) {
     settle: M.nFm + ' of 3 flocculators · ' + M.nClar + ' of 3 clarifiers', filt: M.nF + ' of 6 filters in service · ' + f1(M.fil) + ' ML/d',
     dis: (M.hypo ? 'Dosing' : 'Not dosing') + ' · ' + st.cl.toFixed(2) + ' mg/L free chlorine', cw: Math.round(st.level) + ' % · ' + (st.level * 0.12).toFixed(1) + ' of 12.0 ML',
     dist: M.nH + ' of 3 pumps · ' + f1(M.out) + ' ML/d to town',
+  };
+  /** What the moving water needs to know; see plantWater.ts. */
+  const sim: Sim = {
+    raw: M.raw, clar: M.clar, fil: M.fil, cwin: M.cwin, out: M.out, sl: M.sl, rc: M.rc, alum: M.alum, hypo: M.hypo, mixer: !!E['MX-201'].on,
+    fm: ['FM-301', 'FM-302', 'FM-303'].map((id) => !!E[id].on), clarOn: ['CL-1', 'CL-2', 'CL-3'].map((id) => !!E[id].on),
+    filters: FILTERS.map((f) => E[f].st), hlp: ['HLP-01', 'HLP-02', 'HLP-03'].map((id) => !!E[id].on), level: st.level, cl: st.cl, ntu: [44, 1.5, 0.14],
   };
   let drWarn = '';
   if (zu) {
@@ -707,10 +708,9 @@ export function buildView(ctx: Ctx) {
     },
     att: { items: att, none: !att.length, sub: att.length ? 'Most urgent first. Each has the one thing to do next.' : 'All clear' },
     procSub: zu ? zu.name + ' · ' + sumTxt[zu.u] : 'Live flow through each stage of the plant',
-    cwY: (((100 - st.level) / 100) * 150).toFixed(1), cwPct: Math.round(st.level), cwVol: (st.level * 0.12).toFixed(1), townP: M.out > 0 ? (3.6 + M.out / 41.8).toFixed(1) + ' bar' : '0 bar',
-    pc: pcls, fc, zt, po, pf, tg, uv, uc, uf, dm, zv, z,
-    an: { intake: M.raw > 0 ? 'run' : '', alum: M.alum ? 'run' : '', clar: M.clar > 0 ? 'run' : '', filt: M.clar > 0 ? 'run' : '', dis: M.fil > 0 ? 'run' : '', hypo: M.hypo ? 'run' : '', cw: M.cwin > 0 ? 'run' : '' },
-    zwCls: 'cw-zw' + (zu ? ' z' : ''), units, hots, backCls: 'cw-back' + (zu ? ' show' : ''), backTab: zu ? 0 : -1, hintCls: 'cw-hint' + (zu ? ' hide' : ''),
+    cwPct: Math.round(st.level), cwVol: (st.level * 0.12).toFixed(1), townP: M.out > 0 ? (3.6 + M.out / 41.8).toFixed(1) + ' bar' : '0 bar',
+    pc: pcls, fc, zt, po, tg, uv, uc, uf, dm, zv,
+    units, hots, sim, sumTxt, zoom: st.zoom, openUnit: (u: UnitKey) => set({ zoom: u, item: null, pend: null }),
     zoomOut: () => set({ zoom: null, item: null, pend: null }),
     toEq: () => { const u = st.zoom || 'intake', l = EQ.filter((e) => e.u === u), id = st.item || (l[0] && l[0].id); go('mt', { eqSel: id, mtOpen: id, pend: null }); },
     drawerCls: 'cw-drawer' + (zu ? ' open' : ''), dr, items,
