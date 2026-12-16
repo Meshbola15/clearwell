@@ -24,9 +24,12 @@ export default function TrendsPage({ V }: { V: View }) {
           ))}
         </div>
       </section>
+      {V.tr.groups.map((g) => (
+      <section key={g.name} className="cw-trg" aria-label={g.name}>
+      <h2 className="cw-h3">{g.name}</h2>
       <div className="cw-grid2">
-        {V.tr.charts.map((c, i1) => (
-          <Fragment key={i1}>
+        {g.charts.map((c) => (
+          <Fragment key={c.name}>
             <section className="cw-card" style={{ display: "flex", flexDirection: "column", gap: "12px", minWidth: "0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: "0" }}>
@@ -51,7 +54,7 @@ export default function TrendsPage({ V }: { V: View }) {
                   </span>
                 </div>
               </div>
-              <div className="cw-plot" style={{ height: "170px" }} role="img" aria-label={c.aria} onPointerMove={c.move} onPointerLeave={c.leave}>
+              <div className="cw-plot" style={{ height: "170px", marginTop: "16px" }} role="img" aria-label={c.aria} onPointerMove={c.move} onPointerLeave={c.leave}>
                 <svg viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true" style={{ position: "absolute", inset: "0", width: "100%", height: "100%", overflow: "visible" }}>
                   <path d="M0 0.5H600M0 100H600" stroke="#F4F4F5" strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none" />
                   <path d="M0 199.5H600" stroke="#D9D9D9" strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none" />
@@ -96,6 +99,8 @@ export default function TrendsPage({ V }: { V: View }) {
           </Fragment>
         ))}
       </div>
+      </section>
+      ))}
     </>
   );
 }

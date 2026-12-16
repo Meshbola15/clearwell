@@ -36,7 +36,7 @@ export default function Shell({ V }: { V: View }) {
               </span>
               <span style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#4A4A4A" }}>
                 <span className="cw-dot cw-live" style={{ background: V.ov.dot }} />
-                {"Simulation · "}{V.clock}
+                {V.clock}
               </span>
             </div>
             <nav className="cw-sidenav" aria-label="Main">

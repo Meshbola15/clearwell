@@ -67,3 +67,12 @@ export const nz = (i: number, s: number) => {
   const x = Math.sin(i * 12.9898 + s * 78.233) * 43758.5453;
   return x - Math.floor(x) - 0.5;
 };
+
+const DRIVE_KW: Record<string, number> = { 'SCR-101': 5.5, 'MX-201': 15, 'BWP-401': 75, 'AB-401': 55, 'SP-301': 7.5 };
+/** Every running drive and the power it takes, largest first. */
+export const drivesOf = (st: Pick<PlantState, 'eq'>) =>
+  EQ.filter((e) => (e.type === 'vfd' || e.type === 'motor' || e.type === 'dose') && st.eq[e.id].on)
+    .map((e) => ({ id: e.id, name: e.name, kw: e.type === 'vfd' ? (e.hlp ? 240 : 170) * Math.pow(st.eq[e.id].sp / 100, 2.6) : e.type === 'dose' ? 1.1 : DRIVE_KW[e.id] ?? 4 }))
+    .sort((a, b) => b.kw - a.kw);
+/** Power the whole plant is using, kW: the drives plus 60 kW for buildings and controls. */
+export const plantPower = (st: Pick<PlantState, 'eq'>) => drivesOf(st).reduce((a, b) => a + b.kw, 60);

@@ -643,17 +643,20 @@ table.cw-t tbody tr.sel td{background:#F2F5FF}
 @keyframes cwpm{to{background-position:16px 0}}
 
 /* machines: grouped by stage, a gauge beside its figures */
-.cw-mg{display:flex;flex-wrap:wrap;gap:24px}
-.cw-mg-g{flex:var(--n) 1 calc(var(--n)*308px);min-width:min(308px,100%);display:flex;flex-direction:column;gap:8px}
+.cw-mt-sec:has(>.cw-mg){container-type:inline-size}
+.cw-mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 12px}
+.cw-mg-g{grid-column:span min(var(--n),3);min-width:0;display:flex;flex-direction:column;gap:8px}
 .cw-mg-g>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;color:#6B6B6B}
 .cw-mg-g>header b{font-weight:500;color:#1C1C1E}
-.cw-mg-g>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px}
-.cw-dial{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:16px;min-width:0;padding:12px;border-radius:12px;background:#FFFFFF;border:1px solid var(--hair);cursor:pointer;transition:border-color .15s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
+.cw-mg-g>div{display:grid;grid-template-columns:repeat(min(var(--n),3),minmax(0,1fr));gap:12px}
+@container (max-width:939px){.cw-mg{grid-template-columns:repeat(2,minmax(0,1fr))}.cw-mg-g{grid-column:span min(var(--n),2)}.cw-mg-g>div{grid-template-columns:repeat(min(var(--n),2),minmax(0,1fr))}}
+@container (max-width:639px){.cw-mg,.cw-mg-g>div{grid-template-columns:minmax(0,1fr)}.cw-mg-g{grid-column:auto}}
+.cw-dial{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:16px;min-width:0;padding:20px 16px;border-radius:12px;background:#FFFFFF;border:1px solid var(--hair);cursor:pointer;transition:border-color .15s cubic-bezier(.22,1,.36,1),background-color .15s cubic-bezier(.22,1,.36,1)}
 .cw-dial:hover{border-color:#C4CAD6;background:#FAFAFA}
 .cw-dial:focus-visible{outline:2px solid #1F4DEB;outline-offset:2px}
 .cw-dial.warn{border-color:#F3D19A}
-.cw-dial-m{flex:none;width:112px;display:flex;flex-direction:column;align-items:center}
-.cw-dial-g{width:112px;height:auto;overflow:visible;margin-bottom:-8px}
+.cw-dial-m{flex:none;width:140px;display:flex;flex-direction:column;align-items:center}
+.cw-dial-g{width:140px;height:auto;overflow:visible;margin-bottom:-8px}
 .cw-dial-g .tk{stroke:#C4CAD6;stroke-width:1.2}
 .cw-dial-g .tk.mj{stroke:#9AA3B5;stroke-width:1.6}
 .cw-dial-g .trk{fill:none;stroke:#E4E7EE;stroke-width:6;stroke-linecap:round}
@@ -667,13 +670,13 @@ table.cw-t tbody tr.sel td{background:#F2F5FF}
 .cw-dial:not(.run) .cw-dial-g .ndl{stroke:#9AA3B5}
 .cw-dial:not(.run) .cw-dial-g .hub{fill:#9AA3B5}
 .cw-dial-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.cw-dial-n{font-size:14px;line-height:20px;font-weight:500;color:#1C1C1E;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cw-dial-v{font-size:20px;line-height:24px;font-weight:500;color:#1C1C1E;white-space:nowrap}
-.cw-dial-u{font-size:12px;line-height:16px;color:#6B6B6B;white-space:nowrap}
+.cw-dial-n{font-size:15px;line-height:20px;font-weight:500;color:#1C1C1E;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-dial-v{font-size:26px;line-height:32px;font-weight:500;color:#1C1C1E;white-space:nowrap}
+.cw-dial-u{font-size:13px;line-height:16px;color:#6B6B6B;white-space:nowrap}
 .cw-dial:not(.run) .cw-dial-v{color:#9AA3B5}
 .cw-dial-s{display:flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:#6B6B6B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cw-dial-s .cw-dot{width:8px;height:8px}
-.cw-dial-r{margin:8px 0 0;display:flex;flex-direction:column;gap:2px;font-size:12px;line-height:16px}
+.cw-dial-r{margin:12px 0 0;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:18px}
 .cw-dial-r>div{display:flex;justify-content:space-between;gap:6px;min-width:0}
 .cw-dial-r dt{color:#6B6B6B;white-space:nowrap}
 .cw-dial-r dd{margin:0;color:#1C1C1E;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1095,3 +1098,8 @@ button.cw-pin:hover>i{transform:scale(1.15)}
 .ps-hud .txt{flex-basis:100%}
 .ps-hud dl{flex:1;margin:4px 0 0}
 }
+
+/* Trends: charts under a heading for each part of the works */
+.cw-trg{display:flex;flex-direction:column;gap:12px}
+.cw-trg+.cw-trg{margin-top:16px}
+.cw-trg .cw-yt{color:#6B6B6B;text-shadow:0 0 3px #FFFFFF,0 0 3px #FFFFFF,0 0 3px #FFFFFF}

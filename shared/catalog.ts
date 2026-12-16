@@ -1,6 +1,6 @@
 // Static description of Kestrel Bend WTW: machines, stages, sensors, work orders, zones and chemicals.
 import type { EqType, PlantState, Severity, StageKey, UnitKey, WorkOrder } from './types';
-import type { Model } from './model';
+import { plantPower, type Model } from './model';
 
 export interface Equip {
   u: UnitKey;
@@ -84,18 +84,36 @@ export const STG: Record<StageKey, string> = { intake: 'Intake', coag: 'Coagulat
 export const STG_ORDER: UnitKey[] = ['intake', 'coag', 'settle', 'filt', 'dis', 'cw', 'dist'];
 
 // ---------- trends
+/** Headings on the Trends page, in order. */
+export const TREND_GROUPS = ['Flow and storage', 'Water quality', 'Treatment', 'Town and energy'] as const;
 export interface TrendDef {
-  k: string; name: string; unit: string; dp: number; min: number; max: number; hi?: number; lo?: number;
+  k: string; group: (typeof TREND_GROUPS)[number]; name: string; unit: string; dp: number; min: number; max: number; hi?: number; lo?: number;
   live: (M: Model, st: PlantState) => number;
+  /** Past value at hour `h` of the day, `d` days back, `ago` hours before now. */
   base: (h: number, d: number, ago: number) => number;
 }
+/** How far the river had turned `ago` hours back: 1 now, 0 nine hours ago. Settled water and alum dose follow it. */
+const murk = (ago: number) => Math.max(0, 1 - ago / 9);
 export const TREND_DEF: TrendDef[] = [
-  { k: 'flow', name: 'Flow to town', unit: 'ML/d', dp: 1, min: 0, max: 50, live: (M) => M.out, base: (h, d) => 34 + 7 * Math.sin((h - 7) / 24 * 2 * Math.PI) + 4 * Math.exp(-Math.pow(h - 19, 2) / 4) + d * 0.6 },
-  { k: 'rawT', name: 'Raw water turbidity', unit: 'NTU', dp: 0, min: 0, max: 60, hi: 40, live: () => 44, base: (h, _d, ago) => (ago < 9 ? 44 - ago * 3.9 + 1 : 9 + 2 * Math.sin(h / 3)) },
-  { k: 'finT', name: 'Final water turbidity', unit: 'NTU', dp: 2, min: 0, max: 0.4, hi: 0.3, live: () => 0.14, base: (h) => 0.12 + 0.02 * Math.sin(h / 2) },
-  { k: 'cl', name: 'Free chlorine leaving the plant', unit: 'mg/L', dp: 2, min: 0, max: 1.2, lo: 0.5, hi: 1.0, live: (_M, st) => st.cl, base: (h) => 0.82 + 0.03 * Math.sin(h / 4) },
-  { k: 'lvl', name: 'Clearwell level', unit: '%', dp: 0, min: 0, max: 100, lo: 40, live: (_M, st) => st.level, base: (h) => 74 + 12 * Math.sin((h - 3) / 24 * 2 * Math.PI) },
-  { k: 'prs', name: 'Town pressure, Hill Road', unit: 'bar', dp: 1, min: 0, max: 8, lo: 3, live: (M) => (M.out > 0 ? 3.6 + M.out / 41.8 : 1.2), base: (h) => 4.5 - 0.5 * Math.exp(-Math.pow(h - 7.5, 2) / 3) - 0.4 * Math.exp(-Math.pow(h - 19, 2) / 3) },
+  { k: 'flow', group: 'Flow and storage', name: 'Flow to town', unit: 'ML/d', dp: 1, min: 0, max: 50, live: (M) => M.out, base: (h, d) => 34 + 7 * Math.sin((h - 7) / 24 * 2 * Math.PI) + 4 * Math.exp(-Math.pow(h - 19, 2) / 4) + d * 0.6 },
+  { k: 'rawQ', group: 'Flow and storage', name: 'Raw water flow', unit: 'ML/d', dp: 1, min: 0, max: 50, live: (M) => M.raw, base: (h) => 41.6 + 0.9 * Math.sin((h - 6) / 24 * 2 * Math.PI) },
+  { k: 'lvl', group: 'Flow and storage', name: 'Clearwell level', unit: '%', dp: 0, min: 0, max: 100, lo: 40, live: (_M, st) => st.level, base: (h) => 74 + 12 * Math.sin((h - 3) / 24 * 2 * Math.PI) },
+
+  { k: 'rawT', group: 'Water quality', name: 'Raw water turbidity', unit: 'NTU', dp: 0, min: 0, max: 60, hi: 40, live: () => 44, base: (h, _d, ago) => (ago < 9 ? 44 - ago * 3.9 + 1 : 9 + 2 * Math.sin(h / 3)) },
+  { k: 'setT', group: 'Water quality', name: 'Settled water turbidity', unit: 'NTU', dp: 1, min: 0, max: 4, hi: 2, live: (M) => (M.alum || M.raw === 0 ? 1.5 : 3.4), base: (h, _d, ago) => 1.1 + 0.08 * Math.sin(h / 3) + 0.35 * murk(ago) },
+  { k: 'filT', group: 'Water quality', name: 'Filtered water turbidity', unit: 'NTU', dp: 2, min: 0, max: 0.4, hi: 0.2, live: () => 0.11, base: (h) => 0.1 + 0.01 * Math.sin(h / 2.5) },
+  { k: 'finT', group: 'Water quality', name: 'Final water turbidity', unit: 'NTU', dp: 2, min: 0, max: 0.4, hi: 0.3, live: () => 0.14, base: (h) => 0.12 + 0.02 * Math.sin(h / 2) },
+  { k: 'cl', group: 'Water quality', name: 'Free chlorine leaving the plant', unit: 'mg/L', dp: 2, min: 0, max: 1.2, lo: 0.5, hi: 1.0, live: (_M, st) => st.cl, base: (h) => 0.82 + 0.03 * Math.sin(h / 4) },
+  { k: 'pH', group: 'Water quality', name: 'Raw water pH', unit: 'pH', dp: 1, min: 6, max: 8, live: () => 7.1, base: (h, _d, ago) => 7.25 + 0.06 * Math.sin((h - 9) / 24 * 2 * Math.PI) - 0.13 * murk(ago) },
+
+  // Headloss climbs as a filter clogs and drops back each time it is washed.
+  { k: 'dp4', group: 'Treatment', name: 'Filter 4 headloss', unit: 'm', dp: 2, min: 0, max: 3, hi: 2.2, live: (_M, st) => (st.eq['F-404'].st === 'svc' ? st.eq['F-404'].hl : 0), base: (_h, _d, ago) => (ago < 55 ? 2.43 - ago * 0.035 : 2.1 - ((ago - 55) % 46) * 0.035) },
+  { k: 'alum', group: 'Treatment', name: 'Alum dose flow', unit: 'L/h', dp: 0, min: 0, max: 60, live: (_M, st) => (st.eq['DP-201'].on ? st.eq['DP-201'].sp : st.eq['DP-202'].on ? st.eq['DP-202'].sp : 0) * 1.17, base: (h, _d, ago) => 26 + Math.sin(h / 4) + 15 * murk(ago) },
+  { k: 'hypo', group: 'Treatment', name: 'Hypochlorite dose flow', unit: 'L/h', dp: 0, min: 0, max: 80, live: (_M, st) => (st.eq['DP-501'].on ? st.eq['DP-501'].sp : st.eq['DP-502'].on ? st.eq['DP-502'].sp : 0) * 21, base: (h) => 39 + 1.5 * Math.sin(h / 4) },
+
+  { k: 'prs', group: 'Town and energy', name: 'Town pressure, Hill Road', unit: 'bar', dp: 1, min: 0, max: 8, lo: 3, live: (M) => (M.out > 0 ? 3.6 + M.out / 41.8 : 1.2), base: (h) => 4.5 - 0.5 * Math.exp(-Math.pow(h - 7.5, 2) / 3) - 0.4 * Math.exp(-Math.pow(h - 19, 2) / 3) },
+  { k: 'tap', group: 'Town and energy', name: 'Free chlorine at the tap', unit: 'mg/L', dp: 2, min: 0, max: 0.8, lo: 0.2, live: (M, st) => (M.out > 0 ? Math.max(0, st.cl - 0.42) : 0), base: (h) => 0.37 + 0.03 * Math.sin(h / 4) },
+  { k: 'kw', group: 'Town and energy', name: 'Plant power use', unit: 'kW', dp: 0, min: 0, max: 800, live: (_M, st) => plantPower(st), base: (h) => 535 + 35 * Math.sin((h - 7) / 24 * 2 * Math.PI) },
 ];
 
 // ---------- network

@@ -1,9 +1,9 @@
 // View values for the monitor and team pages: trends, water quality, network, energy, chemicals, handover, reports.
 import { districtOf } from './district';
-import { CHEM, DISTRICTS, EQ, HO_CHECKS, RES, TREND_DEF, ZONES } from '../../../shared/catalog';
+import { CHEM, DISTRICTS, HO_CHECKS, RES, TREND_DEF, TREND_GROUPS, ZONES } from '../../../shared/catalog';
 import { metersOf } from './meters';
 import { buildingsIn, outlinePath, RES_AT, TH, TRUNKS, TW, WORKS, ZONE_GEO } from './townmap';
-import { eur, f1, hhmm, nf, nz, pad, type Model } from '../../../shared/model';
+import { drivesOf, eur, f1, hhmm, nf, nz, pad, plantPower, type Model } from '../../../shared/model';
 import type { PlantState } from '../../../shared/types';
 import { chartOf } from './chart';
 import { jump, type Ctx, type Page, type UiState } from './ui';
@@ -64,14 +64,14 @@ export const moreVals = (ctx: Ctx, st: PlantState & UiState, M: Model, x: MoreCt
     const out = (d.hi != null && live > d.hi) || (d.lo != null && live < d.lo);
     const breaches = vs.filter((v) => (d.hi != null && v > d.hi) || (d.lo != null && v < d.lo)).length;
     return {
-      ...c, name: d.name, cur: live.toFixed(d.dp), unit: d.unit, curCol: out ? pink : '#262626',
+      ...c, group: d.group, name: d.name, cur: live.toFixed(d.dp), unit: d.unit, curCol: out ? pink : '#262626',
       sub: 'Range ' + mn.toFixed(d.dp) + '–' + mx.toFixed(d.dp) + ' ' + d.unit + (lims.length ? ' · limit ' + lims.map((L) => L.v).sort((a, b) => a - b).join('–') : ''),
-      chip: breaches ? (out ? 'Over limit now' : breaches + ' readings outside limit') : 'Inside limits',
+      chip: breaches ? (out ? 'Over limit now' : breaches + ' readings outside limit') : lims.length ? 'Inside limits' : 'No limit set',
       chipCls: 'cw-chip ' + (breaches ? (out ? 'cw-cp' : 'cw-ca') : 'cw-cg'),
     };
   });
   const tr = {
-    charts,
+    groups: TREND_GROUPS.map((name) => ({ name, charts: charts.filter((c) => c.group === name) })),
     ranges: ([['24h', 'Last 24 hours'], ['7d', 'Last 7 days']] as const).map((r) => {
       const on = st.trRange === r[0];
       return { label: r[1], on, cls: 'cw-segb' + (on ? ' on' : ''), pick: () => set({ trRange: r[0], hv: null }) };
@@ -227,16 +227,7 @@ export const moreVals = (ctx: Ctx, st: PlantState & UiState, M: Model, x: MoreCt
   };
 
   // ---------- energy
-  const DRIVE_KW: Record<string, number> = { 'SCR-101': 5.5, 'MX-201': 15, 'BWP-401': 75, 'AB-401': 55, 'SP-301': 7.5 };
-  const drives = EQ.filter((e) => e.type === 'vfd' || e.type === 'motor' || e.type === 'dose')
-    .flatMap((e) => {
-      const L = st.eq[e.id];
-      if (!L.on) return [];
-      const kw = e.type === 'vfd' ? (e.hlp ? 240 : 170) * Math.pow(L.sp / 100, 2.6) : e.type === 'dose' ? 1.1 : DRIVE_KW[e.id] ?? 4;
-      return [{ id: e.id, name: e.name, kw }];
-    })
-    .sort((a, b) => b.kw - a.kw);
-  const plantKw = drives.reduce((a, b) => a + b.kw, 0) + 60;
+  const drives = drivesOf(st), plantKw = plantPower(st);
   const solarNow = nowH % 24 > 7 && nowH % 24 < 18 ? Math.max(0, 60 * Math.sin(((nowH % 24) - 7) / 11 * Math.PI)) : 0;
   const onGen = st.power === 'gen', supplyKw = Math.max(0, plantKw - solarNow), mlh = M.cwin / 24 || 0.001;
   const kwhMl = M.cwin > 0 ? plantKw / mlh : 0, genRate = onGen ? supplyKw * 0.27 : 0;
