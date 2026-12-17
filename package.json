@@ -7,6 +7,8 @@
     "setup": "pnpm install && pnpm --dir server install && pnpm --dir client install && pnpm --dir desktop install",
     "dev": "concurrently -n server,client -c blue,green \"pnpm --dir server dev\" \"pnpm --dir client dev\"",
     "build": "pnpm --dir client build",
+    "build:standalone": "pnpm --dir client build:standalone",
+    "dev:standalone": "pnpm --dir client dev:standalone",
     "typecheck": "pnpm --dir server typecheck && pnpm --dir client exec tsc -b",
     "lint": "pnpm --dir client lint",
     "desktop": "pnpm --dir desktop start",

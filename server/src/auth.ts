@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
+import { SEED } from '../../shared/accounts';
 import type { User } from '../../shared/types';
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
@@ -22,14 +23,6 @@ interface Account extends User {
   /** Sessions issued before this time (ms) are rejected; set when the password changes. */
   since?: number;
 }
-
-const SEED: User[] = [
-  { id: 'DO', username: 'daniel', name: 'Daniel Osei', short: 'D. Osei', role: 'admin', title: 'Admin · site manager' },
-  { id: 'LF', username: 'lena', name: 'Lena Fischer', short: 'L. Fischer', role: 'admin', title: 'Admin · supervisor' },
-  { id: 'KA', username: 'kemi', name: 'Kemi Adeyemi', short: 'K. Adeyemi', role: 'tech', title: 'Shift technician' },
-  { id: 'RM', username: 'ravi', name: 'Ravi Menon', short: 'R. Menon', role: 'tech', title: 'Shift technician' },
-  { id: 'TB', username: 'tunde', name: 'Tunde Bello', short: 'T. Bello', role: 'tech', title: 'Maintenance technician' },
-];
 
 const hashPw = async (pw: string, salt: Buffer) => (await scrypt(pw, salt, 64)).toString('hex');
 const publicUser = (a: Account): User => ({ id: a.id, username: a.username, name: a.name, short: a.short, role: a.role, title: a.title });

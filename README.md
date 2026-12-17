@@ -19,6 +19,21 @@ pnpm dev     # server on :3001, client on http://localhost:5173
 
 `pnpm typecheck`, `pnpm lint` and `pnpm build` check and build both halves.
 
+## Run it without the server
+
+```sh
+pnpm dev:standalone     # client only, on http://localhost:5173
+pnpm build:standalone   # static site in client/dist
+```
+
+In this mode the plant simulation (`shared/plant.ts`, the same code the server runs) runs inside the browser tab. Plant state, the session and password changes are kept in that browser's `localStorage`, so every visitor has their own private plant and nothing is shared between people or devices. Use one tab at a time: two tabs each run their own simulation and the last one to save wins. Sign-in is part of the demo here, not real access control. Clear the site's data to start fresh.
+
+The network map tiles and web fonts still load from the internet.
+
+## Deploy to Render
+
+`render.yaml` describes a static site built with `build:standalone`. Push the repository, then in Render choose **New → Blueprint** and select it.
+
 ## Signing in
 
 The first time the server starts it creates five accounts, all with the password `clearwell`:
@@ -68,8 +83,8 @@ pnpm desktop:dist   # package it: desktop/release/Clearwell-1.0.0-arm64.dmg and 
 
 | Folder | What it holds |
 | --- | --- |
-| `shared/` | Plant catalog (machines, sensors, work orders, zones, chemicals), the flow `model()`, `interlock()` rules and all shared types, including the `Command` union. Imported by both sides. |
-| `server/` | Express + TypeScript. `src/plant.ts` owns the plant state, runs the 2-second simulation tick and executes every command, enforcing interlocks and admin-only actions. `src/index.ts` serves the API. |
+| `shared/` | Plant catalog (machines, sensors, work orders, zones, chemicals), the flow `model()`, `interlock()` rules and all shared types, including the `Command` union. `plant.ts` owns the plant state, runs the 2-second simulation tick and executes every command, enforcing interlocks and admin-only actions. Imported by both sides. |
+| `server/` | Express + TypeScript. `src/app.ts` is the API, `src/auth.ts` the accounts, and `src/fileStore.ts` saves the plant state to disk. |
 | `client/` | React + Vite. `src/view/` turns plant state plus this tab's UI state into what the pages render. `src/Shell.tsx` and `src/pages/*` are the screens. |
 
 ## API

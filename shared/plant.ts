@@ -1,9 +1,8 @@
 // The simulated plant. Owns all shared state, runs the clock and executes commands.
-import { BW, CHEM, EQ, EQB, FILTERS, HO_CHECKS, LIMS, PREFS, SN, SNB, STG, WOS, ZONES, makeWo, type Equip } from '../../shared/catalog';
-import fs from 'node:fs';
-import path from 'node:path';
-import { fmtSp, hhmm, interlock, model, nf } from '../../shared/model';
-import type { Command, CommandResult, EqAction, EqLive, PlantState, SnLive, UnitKey, User, WoLive } from '../../shared/types';
+// Runs in Node (server/) and in the browser (the standalone build), so it must not import from either.
+import { BW, CHEM, EQ, EQB, FILTERS, HO_CHECKS, LIMS, PREFS, SN, SNB, STG, WOS, ZONES, makeWo, type Equip } from './catalog';
+import { fmtSp, hhmm, interlock, model, nf } from './model';
+import type { Command, CommandResult, EqAction, EqLive, PlantState, SnLive, UnitKey, User, WoLive } from './types';
 
 const delay = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const ok = (result?: unknown): CommandResult => ({ ok: true, result });
@@ -58,47 +57,53 @@ const settle = (st: PlantState): PlantState => {
   return st;
 };
 
+/** Where the plant keeps its state between restarts: a file on the server, localStorage in the browser. */
+export interface PlantStore {
+  /** The last saved text, or null when nothing was saved. */
+  load(): string | null;
+  save(text: string): void;
+}
+
 export class Plant {
   state: PlantState = initialState();
   private listeners = new Set<(s: PlantState) => void>();
   private emitQueued = false;
-  private iv: NodeJS.Timeout | null = null;
-  private saveTimer: NodeJS.Timeout | null = null;
+  private iv: ReturnType<typeof setInterval> | null = null;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+  private store?: PlantStore;
   /** Bumped by a reset so sequences and backwashes from before it stop touching the new state. */
   private epoch = 0;
 
-  /** @param file where to keep the state between restarts; omit to keep it in memory only. */
-  constructor(private file?: string) {
-    if (file && fs.existsSync(file)) {
-      try {
-        const saved = JSON.parse(fs.readFileSync(file, 'utf8')) as { version: number; state: PlantState };
-        if (saved.version === STATE_VERSION) this.state = settle(saved.state);
-        else console.warn('Ignoring saved plant state from an older version.');
-      } catch (err) {
-        console.warn('Could not read saved plant state, starting fresh:', err);
-      }
+  /** @param store where to keep the state between restarts; omit to keep it in memory only. */
+  constructor(store?: PlantStore) {
+    this.store = store;
+    try {
+      const text = store?.load();
+      if (!text) return;
+      const saved = JSON.parse(text) as { version: number; state: PlantState };
+      if (saved.version === STATE_VERSION) this.state = settle(saved.state);
+      else console.warn('Ignoring saved plant state from an older version.');
+    } catch (err) {
+      console.warn('Could not read saved plant state, starting fresh:', err);
     }
   }
 
-  start() { this.iv = setInterval(() => this.tick(), 2000); }
+  start() { this.iv ??= setInterval(() => this.tick(), 2000); }
   stop() {
-    if (this.iv) clearInterval(this.iv);
+    if (this.iv) { clearInterval(this.iv); this.iv = null; }
     this.saveNow();
   }
 
-  /** Write the state to disk now. */
+  /** Save the state now. */
   saveNow() {
-    if (!this.file) return;
+    if (!this.store) return;
     if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const tmp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ version: STATE_VERSION, state: this.state }));
-    fs.renameSync(tmp, this.file);
+    this.store.save(JSON.stringify({ version: STATE_VERSION, state: this.state }));
   }
 
   /** Save at most every 5 s while things are changing. */
   private scheduleSave() {
-    if (!this.file || this.saveTimer) return;
+    if (!this.store || this.saveTimer) return;
     this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
       try { this.saveNow(); } catch (err) { console.error('Could not save plant state:', err); }
@@ -111,7 +116,7 @@ export class Plant {
   private emit() {
     if (this.emitQueued) return;
     this.emitQueued = true;
-    setImmediate(() => { this.emitQueued = false; this.listeners.forEach((fn) => fn(this.state)); });
+    setTimeout(() => { this.emitQueued = false; this.listeners.forEach((fn) => fn(this.state)); }, 0);
     this.scheduleSave();
   }
 

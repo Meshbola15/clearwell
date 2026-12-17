@@ -12,7 +12,8 @@ import type { AddressInfo } from 'node:net';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import type { Command, User } from '../../shared/types';
 import { Auth, COOKIE, DATA_DIR } from './auth';
-import { Plant } from './plant';
+import { Plant } from '../../shared/plant';
+import { fileStore } from './fileStore';
 
 export interface ServerOptions {
   port: number;
@@ -29,7 +30,7 @@ export interface RunningServer { port: number; url: string; close: () => Promise
 export async function startServer(opt: ServerOptions): Promise<RunningServer> {
   const SECURE = !!opt.secure;
   const auth = await Auth.open();
-  const plant = new Plant(path.join(DATA_DIR, 'plant-state.json'));
+  const plant = new Plant(fileStore(path.join(DATA_DIR, 'plant-state.json')));
   plant.start();
 
   const app = express();
